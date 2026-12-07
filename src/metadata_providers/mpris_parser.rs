@@ -1,30 +1,18 @@
-#[cfg(target_os = "linux")]
+use serde::Deserialize;
+use tokio::sync::mpsc;
+use tokio::time::sleep;
+use tokio_util::sync::CancellationToken;
+use tracing::info;
+use tracing::instrument;
 use std::time::Duration;
-
 use crate::metadata_providers::MediaType;
-
-#[cfg(not(target_os = "linux"))]
-use crate::metadata_providers::Metadata;
-#[cfg(target_os = "linux")]
 use crate::metadata_providers::Metadata;
 use crate::metadata_providers::MetadataProvider;
 
 #[cfg(target_os = "linux")]
 use mpris::{self, PlayerFinder};
-use serde::Deserialize;
-#[cfg(not(target_os = "linux"))]
-use tokio::sync::mpsc;
-#[cfg(target_os = "linux")]
-use tokio::sync::mpsc;
-use tokio::time::sleep;
-#[cfg(target_os = "linux")]
-use tokio_util::sync::CancellationToken;
-#[cfg(not(target_os = "linux"))]
-use tokio_util::sync::CancellationToken;
-#[cfg(target_os = "linux")]
-use tracing::info;
 
-#[derive(Deserialize, Clone)]
+#[derive(Deserialize, Clone, Debug)]
 struct ProcessTypes {
     music: Vec<String>,
     video: Vec<String>,
@@ -51,8 +39,7 @@ impl MprisParser {
         }
     }
 }
-impl MprisParser {
-}
+#[instrument(skip())]
     async fn register_activity(
         process_types: ProcessTypes,
         tx: mpsc::Sender<Metadata>,
@@ -79,9 +66,9 @@ impl MprisParser {
             };
             let metadata = binding.as_hashmap();
             let media_type: MediaType = {
-                if process_types.music.contains(&player.identity().to_string()) {
+                if process_types.music.iter().any(|i| i == player.identity()) {
                     MediaType::Audio
-                } else if process_types.video.contains(&player.identity().to_string()) {
+                } else if process_types.video.iter().any(|i| i == player.identity()) {
                     MediaType::Video
                 } else {
                     MediaType::Mixed
@@ -101,8 +88,8 @@ impl MprisParser {
             let photo_url = metadata.get("mpris:artUrl").and_then(|url| url.as_string());
             let Some(title) = title else { continue };
             let formatted_title = match artist {
-                None => title.clone(),
-                Some(artist) => format!("{} - {}", title, artist),
+                None => title,
+                Some(artist) => &format!("{} - {}", title, artist),
             };
             let _ = tx
                 .send(Metadata {
@@ -123,6 +110,7 @@ impl MprisParser {
 impl MetadataProvider for MprisParser {
     fn register_thread(&self, tx: mpsc::Sender<Metadata>, token: CancellationToken) {
         let process_types = self.process_types.clone();
+        
         tokio::task::spawn_local(async {register_activity(process_types, tx, token).await});
 }
 }

@@ -10,7 +10,6 @@ use discord_rich_presence::{
     DiscordIpc, DiscordIpcClient,
 };
 use futures::executor::block_on;
-use gpui_tray::{Icon, Tray};
 use gpui_kit::component::{
     button::{Button, ButtonVariants},
     label::Label,
@@ -23,8 +22,10 @@ use gpui_kit::{
         Sizable,
     },
 };
+use gpui_tray::{Icon, Tray};
 use image::{DynamicImage, EncodableLayout};
 use settings::AppSettings;
+use tracing::instrument;
 use std::sync::Arc;
 use std::{
     env,
@@ -58,14 +59,15 @@ const DISCORD_ID: &str = env!("DISCORD_ID");
 const NOW_PLAYING_STRING: &str = "native_now_playing";
 const WEB_EXTENSION_STRING: &str = "extension";
 
-fn restart_service() -> Result<(), anyhow::Error> {
+#[instrument(skip())]
+fn restart_service() -> anyhow::Result<()> {
     let exec = env::current_exe()?;
-    let args: Vec<String> = env::args().skip(1).collect();
+        let args: Vec<String> = env::args().skip(1).collect();
 
-    Command::new(exec).args(args).spawn()?;
-
-    process::exit(0);
+        Command::new(exec).args(args).spawn()?;
+        process::exit(0);
 }
+#[instrument(skip())]
 fn get_os_specific_provider() -> Option<Box<dyn MetadataProvider + Send>> {
     // in the meantime, use only the first metadata provider.
     if cfg!(target_os = "linux") {
@@ -76,6 +78,7 @@ fn get_os_specific_provider() -> Option<Box<dyn MetadataProvider + Send>> {
         None
     }
 }
+#[instrument(skip())]
 async fn init_providers(
     tx: mpsc::Sender<Metadata>,
     settings: Arc<RwLock<AppSettings>>,
@@ -100,7 +103,7 @@ async fn init_providers(
         extension_cancellation_token = Some(CancellationToken::new())
     }
 }
-
+#[instrument(skip())]
 async fn service(
     _settings: Arc<RwLock<AppSettings>>,
     token: CancellationToken,
@@ -109,7 +112,6 @@ async fn service(
     let timer = Instant::now();
     let mut ipc_client = DiscordIpcClient::new(DISCORD_ID);
     while !ipc_client.connect().is_ok() {
-        println!("{:?}", timer.elapsed());
         if timer.elapsed() > IPC_WAITING_TIMEOUT {
             return Err(anyhow!("Failed to find Discord IPC"));
         }
@@ -191,22 +193,23 @@ fn main() {
         .expect("Could not launch tokio runtime")
         .block_on(async { app().await });
 }
+#[instrument(skip(cx))]
 fn build_tray(cx: &mut App) -> anyhow::Result<()> {
     let image = image::open("assets/icon.png")?;
     let ic = Icon::from_rgba(image.to_rgba8().as_bytes(), image.width(), image.height()).build()?;
-    Tray::builder()
-        .icon(ic)
-        .title("My App")
-        .tooltip("My App")
-        .menu(|_cx| {
-            vec![
-                MenuItem::action("Open", Open),
-                MenuItem::action("Pause", Pause),
-                MenuItem::separator(),
-                MenuItem::action("Quit", Quit),
-            ]
-        })
-        .build(cx);
+    // Tray::builder()
+    //     .icon(ic)
+    //     .title("My App")
+    //     .tooltip("My App")
+    //     .menu(|_cx| {
+    //         vec![
+    //             MenuItem::action("Open", Open),
+    //             MenuItem::action("Pause", Pause),
+    //             MenuItem::separator(),
+    //             MenuItem::action("Quit", Quit),
+    //         ]
+    //     })
+    //     .build(cx);
     Ok(())
 }
 async fn app() -> anyhow::Result<()> {
@@ -232,11 +235,19 @@ async fn app() -> anyhow::Result<()> {
 
     let (tx, rx) = mpsc::channel(20);
 
-    // ui can't be moved outside the main thread; there's probably a way to solve this.
     let _settings_reader = block_on(async { ui_lock.read().await });
 
     tracker.spawn(init_providers(tx, service_lock, service_token, ext));
-    tracker.spawn_local(async { ui().await });
+
+    // ui can't be moved outside the main thread; there's probably a way to solve this.
+    let local_set = tokio::task::LocalSet::new();
+    local_set
+        .run_until(async {
+            tokio::task::spawn_local(async { ui().await });
+        })
+        .await;
+
+    // tracker.spawn_local(async { ui().await });
     // tracker.spawn(async || init_providers(tx, service_lock, service_token).await);
     tracker.spawn(async { service(extension_lock, extension_token, rx).await });
 
@@ -253,9 +264,9 @@ async fn app() -> anyhow::Result<()> {
 async fn ui() -> anyhow::Result<()> {
     application().with_assets(assets::Assets).run(|cx| {
         init(cx);
-        build_tray(cx);
+        let _ = build_tray(cx);
 
-        open_window(WindowOptions::default(), cx, |_, cx| {
+        let _ = open_window(WindowOptions::default(), cx, |_, cx| {
             cx.new(|_| ConfigPanel)
         })
         .map_err(|_| anyhow!("Error"));
@@ -274,7 +285,7 @@ impl Render for ConfigPanel {
                     SettingField::switch(
                         |cx: &App| true,
                         |val: bool, cx: &mut App| {
-                            println!("Feature enabled: {}", val);
+                            let _unused = restart_service();
                         },
                     ),
                 ),
@@ -283,7 +294,7 @@ impl Render for ConfigPanel {
                     SettingField::switch(
                         |cx: &App| true,
                         |val: bool, cx: &mut App| {
-                            println!("Feature enabled: {}", val);
+                            let _unused = restart_service();
                         },
                     ),
                 ),

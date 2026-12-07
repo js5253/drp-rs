@@ -1,10 +1,5 @@
 use super::MetadataProvider;
-
-enum PlaybackType {
-    UNKNOWN,
-    MUSIC = 1,
-    VIDEO = 2,
-}
+use tracing::instrument;
 
 #[derive(Default)]
 pub struct WindowsParser {}
@@ -19,17 +14,15 @@ impl MetadataProvider for WindowsParser {
 }
 
 #[cfg(target_os = "windows")]
+#[instrument]
 async fn get_playback_metadata(&self, settings: &AppSettings) -> Option<super::Metadata> {
     use windows::Media::Control::GlobalSystemMediaTransportControlsSessionManager;
-
     use crate::metadata_providers::{MediaType, PlaybackState};
-
     let a = GlobalSystemMediaTransportControlsSessionManager::RequestAsync()
         .ok()?
         .await
         .ok()?;
     let current_session = a.GetCurrentSession().ok()?;
-    // let playback_time = current_session.GetTimelineProperties().unwrap().EndTime().unwrap();
     let playback_status = PlaybackState::from(
         current_session
             .GetPlaybackInfo()

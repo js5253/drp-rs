@@ -10,7 +10,7 @@ use serde::Deserialize;
 use tokio::sync::mpsc::{self, Sender};
 use tokio_util::sync::CancellationToken;
 use tower_http::{cors::CorsLayer, trace::TraceLayer};
-use tracing::info;
+use tracing::{info, instrument};
 
 use crate::metadata_providers::{MediaType, Metadata, MetadataProvider};
 
@@ -48,7 +48,7 @@ pub async fn register_activity(
 pub async fn heartbeat() -> &'static str {
     "drp.rs"
 }
-
+#[instrument]
 async fn run_server(tx: mpsc::Sender<Metadata>, token: CancellationToken) -> Result<(), Error> {
     info!("Running drp.rs server...");
     let addr_to_bind = env::var("ADDR_TO_BIND").unwrap_or("0.0.0.0:3000".to_string());
