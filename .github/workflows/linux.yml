@@ -20,7 +20,7 @@ jobs:
         run: | 
           echo ${{ github.sha }} > Release.txt \
           && echo "RELEASE_VERSION=$(git rev-parse --short HEAD)" | tee -a $GITHUB_ENV
-      - run: cd extensions
+      - run: cd extension
       - uses: actions/setup-node@v7
         with:
           node-version: '24.x'
