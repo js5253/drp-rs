@@ -8,7 +8,7 @@ on:
 env:
   DISCORD_ID: ${{vars.DISCORD_ID}}
   CARGO_TERM_COLOR: always
-  ZIP_PREFIX: drp-rs-helper.zip
+  ZIP_FILENAME: drp-rs-helper.zip
 
 jobs:
   build-extension:
