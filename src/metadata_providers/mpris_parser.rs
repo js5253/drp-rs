@@ -1,5 +1,7 @@
 use serde::Deserialize;
 use tokio::sync::mpsc;
+#[cfg(target_os = "linux")]
+use tokio::task::LocalSet;
 use tokio::time::sleep;
 use tokio_util::sync::CancellationToken;
 use tracing::info;
@@ -109,8 +111,9 @@ impl MprisParser {
 #[cfg(target_os = "linux")]
 impl MetadataProvider for MprisParser {
     fn register_thread(&self, tx: mpsc::Sender<Metadata>, token: CancellationToken) {
+        info!("Running register_thread");
         let process_types = self.process_types.clone();
-        
-        tokio::task::spawn_local(async {register_activity(process_types, tx, token).await});
+        let local_set = LocalSet::new();
+        local_set.spawn_local(async {register_activity(process_types, tx, token).await});
 }
 }

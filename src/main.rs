@@ -10,22 +10,9 @@ use discord_rich_presence::{
     DiscordIpc, DiscordIpcClient,
 };
 use futures::executor::block_on;
-use gpui_kit::component::{
-    button::{Button, ButtonVariants},
-    label::Label,
-};
-use gpui_kit::*;
-use gpui_kit::{
-    base::h_flex,
-    component::{
-        setting::{SettingField, SettingGroup, SettingItem, SettingPage, Settings},
-        Sizable,
-    },
-};
-use gpui_tray::{Icon, Tray};
-use image::{DynamicImage, EncodableLayout};
+
+use log::info;
 use settings::AppSettings;
-use tracing::instrument;
 use std::sync::Arc;
 use std::{
     env,
@@ -37,6 +24,7 @@ use tokio::{
     sync::{mpsc, RwLock},
 };
 use tokio_util::{sync::CancellationToken, task::TaskTracker};
+use tracing::instrument;
 use tracing_subscriber::EnvFilter;
 
 use util::pretty_time;
@@ -47,6 +35,8 @@ use crate::{
     metadata_providers::{extension::ExtensionProvider, MediaType, Metadata},
     util::get_action_string,
 };
+mod ui;
+
 const DELAY_TO_RECHECK: u64 = 3;
 const IPC_WAITING_TIMEOUT: Duration = Duration::from_secs(60);
 
@@ -62,10 +52,10 @@ const WEB_EXTENSION_STRING: &str = "extension";
 #[instrument(skip())]
 fn restart_service() -> anyhow::Result<()> {
     let exec = env::current_exe()?;
-        let args: Vec<String> = env::args().skip(1).collect();
+    let args: Vec<String> = env::args().skip(1).collect();
 
-        Command::new(exec).args(args).spawn()?;
-        process::exit(0);
+    Command::new(exec).args(args).spawn()?;
+    process::exit(0);
 }
 #[instrument(skip())]
 fn get_os_specific_provider() -> Option<Box<dyn MetadataProvider + Send>> {
@@ -183,36 +173,18 @@ async fn service(
     }
     Ok(())
 }
-actions!(tray_example, [Open, Quit, Pause]);
-fn main() {
-    #[allow(clippy::expect_used)]
-    let _unused = tokio::runtime::Builder::new_multi_thread()
-        .enable_all()
-        .name("my-runtime")
-        .build()
-        .expect("Could not launch tokio runtime")
-        .block_on(async { app().await });
-}
-#[instrument(skip(cx))]
-fn build_tray(cx: &mut App) -> anyhow::Result<()> {
-    let image = image::open("assets/icon.png")?;
-    let ic = Icon::from_rgba(image.to_rgba8().as_bytes(), image.width(), image.height()).build()?;
-    // Tray::builder()
-    //     .icon(ic)
-    //     .title("My App")
-    //     .tooltip("My App")
-    //     .menu(|_cx| {
-    //         vec![
-    //             MenuItem::action("Open", Open),
-    //             MenuItem::action("Pause", Pause),
-    //             MenuItem::separator(),
-    //             MenuItem::action("Quit", Quit),
-    //         ]
-    //     })
-    //     .build(cx);
-    Ok(())
-}
-async fn app() -> anyhow::Result<()> {
+// fn main() {
+//     #[allow(clippy::expect_used)]
+//     let _unused = tokio::runtime::Builder::new_multi_thread()
+//         .enable_all()
+//         .name("my-runtime")
+//         .build()
+//         .expect("Could not launch tokio runtime")
+//         .block_on(async { app().await });
+// }
+
+#[tokio::main]
+async fn main() -> anyhow::Result<()> {
     let _ = dotenvy::dotenv()?;
     tracing_subscriber::fmt()
         // This allows you to use, e.g., `RUST_LOG=info` or `RUST_LOG=debug`
@@ -241,16 +213,12 @@ async fn app() -> anyhow::Result<()> {
 
     // ui can't be moved outside the main thread; there's probably a way to solve this.
     let local_set = tokio::task::LocalSet::new();
-    local_set
-        .run_until(async {
-            tokio::task::spawn_local(async { ui().await });
-        })
+    let _unused = local_set.run_until(async { ui::ui().await }).await;
+    let _ = tracker
+        .spawn(async { service(extension_lock, extension_token, rx).await })
         .await;
-
-    // tracker.spawn_local(async { ui().await });
-    // tracker.spawn(async || init_providers(tx, service_lock, service_token).await);
-    tracker.spawn(async { service(extension_lock, extension_token, rx).await });
-
+    local_set.await;
+    info!("Spawned LOCAL SET");
     tracker.close();
     tracker.wait().await;
     match signal::ctrl_c().await {
@@ -260,45 +228,4 @@ async fn app() -> anyhow::Result<()> {
         Err(_err) => {}
     }
     Ok(())
-}
-async fn ui() -> anyhow::Result<()> {
-    application().with_assets(assets::Assets).run(|cx| {
-        init(cx);
-        let _ = build_tray(cx);
-
-        let _ = open_window(WindowOptions::default(), cx, |_, cx| {
-            cx.new(|_| ConfigPanel)
-        })
-        .map_err(|_| anyhow!("Error"));
-    });
-    Ok(())
-}
-
-struct ConfigPanel;
-
-impl Render for ConfigPanel {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        Settings::new("my-settings").pages(vec![SettingPage::new("General").group(
-            SettingGroup::new().title("Basic Options").items(vec![
-                SettingItem::new(
-                    "Pause",
-                    SettingField::switch(
-                        |cx: &App| true,
-                        |val: bool, cx: &mut App| {
-                            let _unused = restart_service();
-                        },
-                    ),
-                ),
-                SettingItem::new(
-                    "Enable Extension",
-                    SettingField::switch(
-                        |cx: &App| true,
-                        |val: bool, cx: &mut App| {
-                            let _unused = restart_service();
-                        },
-                    ),
-                ),
-            ]),
-        )])
-    }
 }

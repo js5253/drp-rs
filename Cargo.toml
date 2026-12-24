@@ -6,29 +6,30 @@ repository = "https://github.com/js5253/drp-rs"
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
 [dependencies]
-anyhow = "1.0.104"
+anyhow = "1.0.105"
 axum = { version = "0.8.9", features = ["macros", "json"] }
 config = { version = "0.15.27", features = ["toml"] }
-discord-rich-presence = "1.1.0"
+discord-rich-presence = "1.2.0"
 futures = "0.3.34"
 lazy_static = "1.5.1"
 reqwest = { version = "0.13.5", features = ["blocking", "cookies", "json"] }
-serde = { version = "1.0.229", features = ["derive"] }
+serde = { version = "1.0.230", features = ["derive"] }
 serde-aux = "4.7.0"
-tokio = { version = "1.54.1", features = ["macros", "rt-multi-thread", "signal"] }
+tokio = { version = "1.55.0", features = ["macros", "rt-multi-thread", "signal"] }
 urlencoding = "2.1.3"
-gpui-kit = { version = "0.11.0", features = ["gpui-fast"] }
-gpui-tray = { version = "0.3", default-features = false, features = ["gpui-kit", "menu-state"] }
-toml = "1.1.8"
-tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
+# gpui-kit = { version = "1.1.0", features = ["gpui-fast"] }
+toml = "1.2.3"
+tracing-subscriber = { version = "0.3.24", features = ["env-filter"] }
 dotenvy = "0.15.7"
-tracing = "0.1.44"
+tracing = "0.1.45"
 tower = "0.5.3"
 tower-http = { version = "0.7.1", features = ["cors", "trace"] }
 dotenvy_macro = "0.15.7"
 image = "0.25.10"
 tokio-util = { version = "0.7.20", features = ["rt"] }
-log = "0.4.34"
+log = "0.4.35"
+gpui-kit = "1.1.0"
+gpui-tray = { version = "0.3.0", default-features = false, features = ["gpui-kit"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 mpris = "2.1.0"
