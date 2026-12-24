@@ -8,9 +8,33 @@ on:
 env:
   DISCORD_ID: ${{vars.DISCORD_ID}}
   CARGO_TERM_COLOR: always
+  ZIP_PREFIX: drp-rs-helper.zip
 
 jobs:
-  build:
+  build-extension:
+    runs-on: 'ubuntu-latest'
+    steps:
+      - name: Checkout Git Repo
+        uses: actions/checkout@v3
+      - name: Output Git Release
+        run: | 
+          echo ${{ github.sha }} > Release.txt \
+          && echo "RELEASE_VERSION=$(git rev-parse --short HEAD)" | tee -a $GITHUB_ENV
+      - run: cd extensions
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24.x'
+      - run: npm ci 
+      - run: npm run build -- --zip=true --zip-filename=${{vars.ZIP_PREFIX}}
+      - name: Upload release
+        uses: softprops/action-gh-release@v3
+        with: 
+          tag_name: ${{env.RELEASE_VERSION}}
+          files: |
+            Release.txt
+            extension/dist/${{env.ZIP_PREFIX}}*
+
+  build-binary:
     strategy:
       matrix:
         os: [ubuntu-latest, windows-latest]
@@ -26,29 +50,28 @@ jobs:
         run: sudo apt update 
       - name: Install Rust-related stuff
         run: sudo apt-get update && sudo apt-get install -y curl build-essential && curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y && export PATH="$PATH:$HOME/.cargo/bin"
-      - name: Install desktop (FLTK+tray_icon) dependency
-        if: ${{matrix.os == 'ubuntu-latest'}}
-        run: |
-          sudo apt-get install -y \
-          libx11-dev \
-          libxext-dev \
-          libxinerama-dev \
-          libxcursor-dev \
-          libxrender-dev \
-          libxfixes-dev \
-          libxft-dev \
-          libfontconfig1-dev \
-          libpango1.0-dev \
-          libglib2.0-dev \
-          libcairo2-dev \
-          libgdk-pixbuf-xlib-2.0-dev \
-          libgtk-3-dev \
-          libxdo-dev \
-          ayatana-indicator-application \ 
-          ayatana-settings
-      - name: Install dbus dependency
-        if: ${{matrix.os == 'ubuntu-latest'}}
-        run: sudo apt install -y libdbus-1-dev
+      # - name: Install desktop (FLTK+tray_icon) dependency
+      #   if: ${{matrix.os == 'ubuntu-latest'}}
+      #   run: |
+      #     sudo apt-get install -y libx11-dev \
+      #     libxext-dev \
+      #     libxinerama-dev \
+      #     libxcursor-dev \
+      #     libxrender-dev \
+      #     libxfixes-dev \
+      #     libxft-dev \
+      #     libfontconfig1-dev \
+      #     libpango1.0-dev \
+      #     libglib2.0-dev \
+      #     libcairo2-dev \
+      #     libgdk-pixbuf-xlib-2.0-dev \
+      #     libgtk-3-dev \
+      #     libxdo-dev \
+      #     ayatana-indicator-application \ 
+      #     ayatana-settings
+      # - name: Install dbus dependency
+      #   if: ${{matrix.os == 'ubuntu-latest'}}
+      #   run: sudo apt install -y libdbus-1-dev
       - name: Build
         run: cargo build -r --verbose
       - name: Run tests
